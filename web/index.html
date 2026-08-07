@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>configdiff — semantic config diff in your browser</title>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --panel: #161b22;
+        --border: #30363d;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --accent: #58a6ff;
+        --added: #3fb950;
+        --removed: #f85149;
+        --changed: #d29922;
+        --typed: #bc8cff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        line-height: 1.5;
+      }
+      .wrap { max-width: 1000px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+      header h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+      header p { margin: 0 0 1.5rem; color: var(--muted); }
+      code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+      .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+      @media (max-width: 720px) { .inputs { grid-template-columns: 1fr; } }
+      .col label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .35rem; }
+      .col-head { display: flex; justify-content: space-between; align-items: center; }
+      textarea {
+        width: 100%; height: 220px; resize: vertical;
+        background: var(--panel); color: var(--fg);
+        border: 1px solid var(--border); border-radius: 8px; padding: .6rem .7rem;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem;
+      }
+      select, button {
+        background: var(--panel); color: var(--fg);
+        border: 1px solid var(--border); border-radius: 6px; padding: .3rem .5rem; font-size: .85rem;
+      }
+      .controls { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; }
+      button.run {
+        background: var(--accent); color: #0d1117; border: none; font-weight: 600;
+        padding: .55rem 1.4rem; border-radius: 8px; cursor: pointer; font-size: .95rem;
+      }
+      button.run:hover { filter: brightness(1.1); }
+      label.check { color: var(--fg); font-size: .85rem; display: flex; align-items: center; gap: .4rem; cursor: pointer; }
+      .result {
+        margin-top: 1.25rem; background: var(--panel); border: 1px solid var(--border);
+        border-radius: 8px; padding: 1rem 1.1rem;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9rem;
+        white-space: pre-wrap; word-break: break-word; min-height: 3rem;
+      }
+      .summary { margin-bottom: .75rem; color: var(--muted); }
+      .row { display: block; }
+      .sym { display: inline-block; width: 1.2rem; font-weight: 700; }
+      .added { color: var(--added); }
+      .removed { color: var(--removed); }
+      .changed { color: var(--changed); }
+      .typed { color: var(--typed); }
+      .path { font-weight: 600; }
+      .arrow, .muted { color: var(--muted); }
+      .error { color: var(--removed); }
+      .empty { color: var(--muted); }
+      footer { margin-top: 2.5rem; color: var(--muted); font-size: .82rem; }
+      footer a { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>configdiff</h1>
+        <p>
+          Semantic diff for config files — compares <em>values and structure</em>, not text.
+          Runs entirely in your browser via WebAssembly. Nothing leaves your machine.
+        </p>
+      </header>
+
+      <div class="inputs">
+        <div class="col">
+          <div class="col-head">
+            <label for="old">Old</label>
+            <select id="oldFmt" aria-label="old format">
+              <option value="auto">auto</option>
+              <option value="toml" selected>toml</option>
+              <option value="yaml">yaml</option>
+              <option value="json">json</option>
+              <option value="ini">ini</option>
+              <option value="env">env</option>
+            </select>
+          </div>
+          <textarea id="old" spellcheck="false"></textarea>
+        </div>
+        <div class="col">
+          <div class="col-head">
+            <label for="new">New</label>
+            <select id="newFmt" aria-label="new format">
+              <option value="auto">auto</option>
+              <option value="toml">toml</option>
+              <option value="yaml" selected>yaml</option>
+              <option value="json">json</option>
+              <option value="ini">ini</option>
+              <option value="env">env</option>
+            </select>
+          </div>
+          <textarea id="new" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="run" id="run">Compare</button>
+        <label class="check"><input type="checkbox" id="loose" /> loose numbers (1 == 1.0)</label>
+      </div>
+
+      <div class="result" id="result"><span class="empty">Loading WebAssembly…</span></div>
+
+      <footer>
+        Powered by
+        <a href="https://github.com/nico-perales/configdiff">configdiff</a>
+        compiled to WebAssembly. Cross-format, type-aware.
+      </footer>
+    </div>
+
+    <script type="module">
+      import init, { diff_json } from "./pkg/configdiff_web.js";
+
+      const SAMPLE_OLD = `title = "My Service"
+port = 8080
+debug = true
+
+[server]
+host = "localhost"
+workers = 4`;
+
+      const SAMPLE_NEW = `debug: true
+port: "8080"
+title: My Service
+server:
+  host: 0.0.0.0
+  workers: 8
+  timeout: 30`;
+
+      const $ = (id) => document.getElementById(id);
+      const result = $("result");
+
+      function fmtVal(v) {
+        if (v === null) return "null";
+        if (typeof v === "string") return JSON.stringify(v);
+        if (Array.isArray(v)) return `[${v.length} items]`;
+        if (typeof v === "object") return `{${Object.keys(v).length} keys}`;
+        return String(v);
+      }
+
+      const KIND = {
+        added: { sym: "+", cls: "added" },
+        removed: { sym: "-", cls: "removed" },
+        changed: { sym: "~", cls: "changed" },
+        type_changed: { sym: "!", cls: "typed" },
+      };
+
+      function esc(s) {
+        return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      }
+
+      function render(json) {
+        const data = JSON.parse(json);
+        if (data.error) {
+          result.innerHTML = `<span class="error">✗ ${esc(data.error)}</span>`;
+          return;
+        }
+        const s = data.summary;
+        if (s.total === 0) {
+          result.innerHTML = `<span class="empty">No differences — the documents are semantically equal.</span>`;
+          return;
+        }
+        const parts = [];
+        if (s.added) parts.push(`<span class="added">+${s.added}</span>`);
+        if (s.removed) parts.push(`<span class="removed">-${s.removed}</span>`);
+        if (s.changed) parts.push(`<span class="changed">~${s.changed}</span>`);
+        if (s.type_changed) parts.push(`<span class="typed">!${s.type_changed}</span>`);
+        let html = `<div class="summary">${s.total} change${s.total === 1 ? "" : "s"} &nbsp; ${parts.join("  ")}</div>`;
+
+        for (const c of data.changes) {
+          const k = KIND[c.kind];
+          const path = `<span class="path">${esc(c.path)}</span>`;
+          let body = "";
+          if (c.kind === "added") body = `: ${esc(fmtVal(c.new))}`;
+          else if (c.kind === "removed") body = `: ${esc(fmtVal(c.old))}`;
+          else if (c.kind === "changed")
+            body = `: ${esc(fmtVal(c.old))} <span class="arrow">→</span> ${esc(fmtVal(c.new))}`;
+          else
+            body =
+              `: <span class="muted">${esc(c.old_type)}</span> ${esc(fmtVal(c.old))} ` +
+              `<span class="arrow">→</span> <span class="muted">${esc(c.new_type)}</span> ${esc(fmtVal(c.new))}`;
+          html += `<div class="row ${k.cls}"><span class="sym">${k.sym}</span>${path}${body}</div>`;
+        }
+        result.innerHTML = html;
+      }
+
+      function run() {
+        try {
+          render(diff_json($("old").value, $("new").value, $("oldFmt").value, $("newFmt").value, $("loose").checked));
+        } catch (e) {
+          result.innerHTML = `<span class="error">✗ ${esc(String(e))}</span>`;
+        }
+      }
+
+      await init();
+      $("old").value = SAMPLE_OLD;
+      $("new").value = SAMPLE_NEW;
+      $("run").addEventListener("click", run);
+      run();
+    </script>
+  </body>
+</html>
