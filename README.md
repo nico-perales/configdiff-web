@@ -7,6 +7,8 @@ files (TOML, YAML, JSON, INI, or `.env`), and see the semantic diff instantly,
 
 **▶ Live demo: https://nico-perales.github.io/configdiff-web/**
 
+![configdiff-web comparing a TOML config against the YAML that replaced it, entirely in the browser](docs/preview.svg)
+
 It compares by *value and structure*, not text: reordered keys don't show up, and a
 number that silently became a string is flagged as a **type change** — across
 formats (e.g. an old `config.toml` vs the `config.yaml` that replaced it).

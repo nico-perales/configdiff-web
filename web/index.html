@@ -6,123 +6,334 @@
     <title>configdiff — semantic config diff in your browser</title>
     <style>
       :root {
-        --bg: #0d1117;
-        --panel: #161b22;
-        --border: #30363d;
-        --fg: #e6edf3;
-        --muted: #8b949e;
-        --accent: #58a6ff;
-        --added: #3fb950;
-        --removed: #f85149;
-        --changed: #d29922;
-        --typed: #bc8cff;
+        color-scheme: light dark;
+
+        --bg: #f5f5f7;
+        --surface: #ffffff;
+        --surface-2: #f5f5f7;
+        --ink: #1d1d1f;
+        --muted: #6e6e73;
+        --hairline: #d2d2d7;
+        --accent: #0071e3;
+        --accent-ink: #ffffff;
+        --focus: rgba(0, 113, 227, 0.4);
+
+        --added: #248a3d;
+        --removed: #d70015;
+        --changed: #b25000;
+        --typed: #8944ab;
+
+        --radius-lg: 18px;
+        --radius: 12px;
+        --radius-sm: 9px;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 28px rgba(0, 0, 0, 0.06);
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+        --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+          system-ui, Roboto, sans-serif;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
       }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #000000;
+          --surface: #1c1c1e;
+          --surface-2: #2c2c2e;
+          --ink: #f5f5f7;
+          --muted: #98989d;
+          --hairline: #38383a;
+          --accent: #0a84ff;
+          --focus: rgba(10, 132, 255, 0.5);
+
+          --added: #30d158;
+          --removed: #ff453a;
+          --changed: #ff9f0a;
+          --typed: #bf5af3;
+
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 30px rgba(0, 0, 0, 0.5);
+        }
+      }
+
       * { box-sizing: border-box; }
+
+      html { -webkit-text-size-adjust: 100%; }
+
       body {
         margin: 0;
-        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-        background: var(--bg);
-        color: var(--fg);
+        font-family: var(--font);
+        font-size: 17px;
         line-height: 1.5;
+        color: var(--ink);
+        background: var(--bg);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
       }
-      .wrap { max-width: 1000px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
-      header h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
-      header p { margin: 0 0 1.5rem; color: var(--muted); }
-      code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-      .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-      @media (max-width: 720px) { .inputs { grid-template-columns: 1fr; } }
-      .col label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .35rem; }
-      .col-head { display: flex; justify-content: space-between; align-items: center; }
+
+      .wrap { max-width: 980px; margin: 0 auto; padding: clamp(2rem, 5vw, 4rem) 1.25rem 5rem; }
+
+      header { margin-bottom: 2.25rem; }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 2.25rem;
+        font-weight: 600;
+        letter-spacing: -0.021em;
+        text-wrap: balance;
+      }
+      .tagline {
+        margin: 0;
+        max-width: 62ch;
+        font-size: 1.0625rem;
+        color: var(--muted);
+        text-wrap: pretty;
+      }
+      .tagline strong { color: var(--ink); font-weight: 600; }
+
+      .inputs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      @media (max-width: 680px) { .inputs { grid-template-columns: 1fr; } }
+
+      .field-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+      }
+      .field-head label {
+        font-size: 0.9375rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      select {
+        appearance: none;
+        font-family: inherit;
+        font-size: 0.8125rem;
+        color: var(--ink);
+        background: var(--surface-2);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-sm);
+        padding: 0.3rem 1.6rem 0.3rem 0.6rem;
+        cursor: pointer;
+        transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%236e6e73' d='M5 6 0 0h10z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.6rem center;
+      }
+      select:hover { border-color: var(--muted); }
+
       textarea {
-        width: 100%; height: 220px; resize: vertical;
-        background: var(--panel); color: var(--fg);
-        border: 1px solid var(--border); border-radius: 8px; padding: .6rem .7rem;
-        font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem;
+        width: 100%;
+        height: 240px;
+        resize: vertical;
+        font-family: var(--mono);
+        font-size: 0.8125rem;
+        line-height: 1.55;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius);
+        padding: 0.85rem 0.95rem;
+        box-shadow: var(--shadow);
+        transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
       }
-      select, button {
-        background: var(--panel); color: var(--fg);
-        border: 1px solid var(--border); border-radius: 6px; padding: .3rem .5rem; font-size: .85rem;
+      textarea::placeholder { color: var(--muted); }
+      textarea:hover { border-color: var(--muted); }
+
+      select:focus-visible,
+      textarea:focus-visible,
+      button:focus-visible,
+      .switch input:focus-visible + .track {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px var(--focus);
       }
-      .controls { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; flex-wrap: wrap; }
+
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        margin: 1.5rem 0;
+        flex-wrap: wrap;
+      }
+
       button.run {
-        background: var(--accent); color: #0d1117; border: none; font-weight: 600;
-        padding: .55rem 1.4rem; border-radius: 8px; cursor: pointer; font-size: .95rem;
+        font-family: inherit;
+        font-size: 1.0625rem;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        color: var(--accent-ink);
+        background: var(--accent);
+        border: none;
+        border-radius: 980px;
+        padding: 0.7rem 1.8rem;
+        min-height: 44px;
+        cursor: pointer;
+        transition: transform 0.12s var(--ease), filter 0.15s var(--ease);
       }
-      button.run:hover { filter: brightness(1.1); }
-      label.check { color: var(--fg); font-size: .85rem; display: flex; align-items: center; gap: .4rem; cursor: pointer; }
+      button.run:hover { filter: brightness(1.07); }
+      button.run:active { transform: scale(0.97); }
+
+      /* iOS-style toggle */
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        cursor: pointer;
+        user-select: none;
+        min-height: 44px;
+      }
+      .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+      .track {
+        position: relative;
+        width: 51px;
+        height: 31px;
+        flex: none;
+        background: var(--hairline);
+        border-radius: 999px;
+        transition: background 0.22s var(--ease);
+      }
+      .knob {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 27px;
+        height: 27px;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        transition: transform 0.24s var(--ease);
+      }
+      .switch input:checked + .track { background: var(--added); }
+      .switch input:checked + .track .knob { transform: translateX(20px); }
+      .switch-text { font-size: 0.9375rem; }
+      .switch-text .hint { color: var(--muted); font-family: var(--mono); font-size: 0.8125rem; }
+
       .result {
-        margin-top: 1.25rem; background: var(--panel); border: 1px solid var(--border);
-        border-radius: 8px; padding: 1rem 1.1rem;
-        font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9rem;
-        white-space: pre-wrap; word-break: break-word; min-height: 3rem;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        padding: 1.25rem 1.35rem;
+        min-height: 3.5rem;
+        font-family: var(--mono);
+        font-size: 0.875rem;
+        line-height: 1.7;
       }
-      .summary { margin-bottom: .75rem; color: var(--muted); }
-      .row { display: block; }
-      .sym { display: inline-block; width: 1.2rem; font-weight: 700; }
-      .added { color: var(--added); }
-      .removed { color: var(--removed); }
-      .changed { color: var(--changed); }
-      .typed { color: var(--typed); }
-      .path { font-weight: 600; }
+      .summary {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        margin-bottom: 0.9rem;
+        padding-bottom: 0.85rem;
+        border-bottom: 1px solid var(--hairline);
+        font-family: var(--font);
+        font-size: 0.9375rem;
+        color: var(--muted);
+      }
+      .summary .total { color: var(--ink); font-weight: 600; }
+      .summary .tally { display: inline-flex; gap: 0.7rem; font-family: var(--mono); font-weight: 600; }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1.4rem 1fr;
+        align-items: baseline;
+        padding: 0.12rem 0.35rem;
+        border-radius: 6px;
+        word-break: break-word;
+      }
+      .row:hover { background: var(--surface-2); }
+      .sym { font-weight: 700; }
+      .path { color: var(--ink); font-weight: 600; }
       .arrow, .muted { color: var(--muted); }
-      .error { color: var(--removed); }
-      .empty { color: var(--muted); }
-      footer { margin-top: 2.5rem; color: var(--muted); font-size: .82rem; }
-      footer a { color: var(--accent); }
+
+      .added, .added .sym { color: var(--added); }
+      .removed, .removed .sym { color: var(--removed); }
+      .changed, .changed .sym { color: var(--changed); }
+      .typed, .typed .sym { color: var(--typed); }
+
+      .note { color: var(--muted); font-family: var(--font); }
+      .error { color: var(--removed); font-family: var(--font); }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .result { animation: rise 0.28s var(--ease) both; }
+      }
+      @keyframes rise {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      footer {
+        margin-top: 2.5rem;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      footer a { color: var(--accent); text-decoration: none; }
+      footer a:hover { text-decoration: underline; }
     </style>
   </head>
   <body>
     <div class="wrap">
       <header>
         <h1>configdiff</h1>
-        <p>
-          Semantic diff for config files — compares <em>values and structure</em>, not text.
-          Runs entirely in your browser via WebAssembly. Nothing leaves your machine.
+        <p class="tagline">
+          Semantic diff for config files — it compares <strong>values and structure</strong>,
+          not text. Runs entirely in your browser via WebAssembly. Nothing is uploaded.
         </p>
       </header>
 
-      <div class="inputs">
-        <div class="col">
-          <div class="col-head">
-            <label for="old">Old</label>
-            <select id="oldFmt" aria-label="old format">
-              <option value="auto">auto</option>
-              <option value="toml" selected>toml</option>
-              <option value="yaml">yaml</option>
-              <option value="json">json</option>
-              <option value="ini">ini</option>
-              <option value="env">env</option>
-            </select>
+      <main>
+        <div class="inputs">
+          <div class="field">
+            <div class="field-head">
+              <label for="old">Old</label>
+              <select id="oldFmt" aria-label="Old document format">
+                <option value="auto">auto</option>
+                <option value="toml" selected>toml</option>
+                <option value="yaml">yaml</option>
+                <option value="json">json</option>
+                <option value="ini">ini</option>
+                <option value="env">env</option>
+              </select>
+            </div>
+            <textarea id="old" spellcheck="false" aria-label="Old document"></textarea>
           </div>
-          <textarea id="old" spellcheck="false"></textarea>
-        </div>
-        <div class="col">
-          <div class="col-head">
-            <label for="new">New</label>
-            <select id="newFmt" aria-label="new format">
-              <option value="auto">auto</option>
-              <option value="toml">toml</option>
-              <option value="yaml" selected>yaml</option>
-              <option value="json">json</option>
-              <option value="ini">ini</option>
-              <option value="env">env</option>
-            </select>
+          <div class="field">
+            <div class="field-head">
+              <label for="new">New</label>
+              <select id="newFmt" aria-label="New document format">
+                <option value="auto">auto</option>
+                <option value="toml">toml</option>
+                <option value="yaml" selected>yaml</option>
+                <option value="json">json</option>
+                <option value="ini">ini</option>
+                <option value="env">env</option>
+              </select>
+            </div>
+            <textarea id="new" spellcheck="false" aria-label="New document"></textarea>
           </div>
-          <textarea id="new" spellcheck="false"></textarea>
         </div>
-      </div>
 
-      <div class="controls">
-        <button class="run" id="run">Compare</button>
-        <label class="check"><input type="checkbox" id="loose" /> loose numbers (1 == 1.0)</label>
-      </div>
+        <div class="controls">
+          <button class="run" id="run" type="button">Compare</button>
+          <label class="switch">
+            <input type="checkbox" id="loose" />
+            <span class="track"><span class="knob"></span></span>
+            <span class="switch-text">Loose numbers <span class="hint">1 == 1.0</span></span>
+          </label>
+        </div>
 
-      <div class="result" id="result"><span class="empty">Loading WebAssembly…</span></div>
+        <div class="result" id="result" role="status" aria-live="polite">
+          <span class="note">Loading WebAssembly…</span>
+        </div>
+      </main>
 
       <footer>
         Powered by
-        <a href="https://github.com/nico-perales/configdiff">configdiff</a>
-        compiled to WebAssembly. Cross-format, type-aware.
+        <a href="https://github.com/nico-perales/configdiff">configdiff</a>,
+        a Rust library compiled to WebAssembly. Cross-format · type-aware.
       </footer>
     </div>
 
@@ -158,32 +369,41 @@ server:
 
       const KIND = {
         added: { sym: "+", cls: "added" },
-        removed: { sym: "-", cls: "removed" },
+        removed: { sym: "−", cls: "removed" },
         changed: { sym: "~", cls: "changed" },
         type_changed: { sym: "!", cls: "typed" },
       };
 
-      function esc(s) {
-        return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      const esc = (s) =>
+        s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+      function replay() {
+        result.style.animation = "none";
+        void result.offsetWidth;
+        result.style.animation = "";
       }
 
       function render(json) {
         const data = JSON.parse(json);
+        replay();
         if (data.error) {
-          result.innerHTML = `<span class="error">✗ ${esc(data.error)}</span>`;
+          result.innerHTML = `<span class="error">Couldn't parse: ${esc(data.error)}</span>`;
           return;
         }
         const s = data.summary;
         if (s.total === 0) {
-          result.innerHTML = `<span class="empty">No differences — the documents are semantically equal.</span>`;
+          result.innerHTML = `<span class="note">No differences — the documents are semantically equal.</span>`;
           return;
         }
-        const parts = [];
-        if (s.added) parts.push(`<span class="added">+${s.added}</span>`);
-        if (s.removed) parts.push(`<span class="removed">-${s.removed}</span>`);
-        if (s.changed) parts.push(`<span class="changed">~${s.changed}</span>`);
-        if (s.type_changed) parts.push(`<span class="typed">!${s.type_changed}</span>`);
-        let html = `<div class="summary">${s.total} change${s.total === 1 ? "" : "s"} &nbsp; ${parts.join("  ")}</div>`;
+        const tally = [];
+        if (s.added) tally.push(`<span class="added">+${s.added}</span>`);
+        if (s.removed) tally.push(`<span class="removed">−${s.removed}</span>`);
+        if (s.changed) tally.push(`<span class="changed">~${s.changed}</span>`);
+        if (s.type_changed) tally.push(`<span class="typed">!${s.type_changed}</span>`);
+
+        let html = `<div class="summary"><span class="total">${s.total} change${
+          s.total === 1 ? "" : "s"
+        }</span><span class="tally">${tally.join("")}</span></div>`;
 
         for (const c of data.changes) {
           const k = KIND[c.kind];
@@ -197,7 +417,7 @@ server:
             body =
               `: <span class="muted">${esc(c.old_type)}</span> ${esc(fmtVal(c.old))} ` +
               `<span class="arrow">→</span> <span class="muted">${esc(c.new_type)}</span> ${esc(fmtVal(c.new))}`;
-          html += `<div class="row ${k.cls}"><span class="sym">${k.sym}</span>${path}${body}</div>`;
+          html += `<div class="row ${k.cls}"><span class="sym">${k.sym}</span><span>${path}${body}</span></div>`;
         }
         result.innerHTML = html;
       }
@@ -206,7 +426,7 @@ server:
         try {
           render(diff_json($("old").value, $("new").value, $("oldFmt").value, $("newFmt").value, $("loose").checked));
         } catch (e) {
-          result.innerHTML = `<span class="error">✗ ${esc(String(e))}</span>`;
+          result.innerHTML = `<span class="error">${esc(String(e))}</span>`;
         }
       }
 
